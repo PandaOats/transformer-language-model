@@ -23,12 +23,7 @@ wheels = [
 [[package]]
 name = "byte-bpe-tokenizer"
 version = "0.1.0"
-source = { editable = "../../tools/byte-bpe-tokenizer" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+source = { git = "ssh://git@github.com/PandaOats/byte-bpe-tokenizer.git#34d1f0b6e33d8b067ff1eab23fd878b33a5c73da" }
 
 [[package]]
 name = "cffi"
@@ -956,7 +951,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "byte-bpe-tokenizer", editable = "../../tools/byte-bpe-tokenizer" },
+    { name = "byte-bpe-tokenizer", git = "ssh://git@github.com/PandaOats/byte-bpe-tokenizer.git" },
     { name = "torch", specifier = ">=2.15.0" },
 ]
 

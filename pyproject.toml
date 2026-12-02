@@ -23,4 +23,4 @@ dev = [
 ]
 
 [tool.uv.sources]
-byte-bpe-tokenizer = { path = "../../tools/byte-bpe-tokenizer", editable = true }
+byte-bpe-tokenizer = { git = "ssh://git@github.com/PandaOats/byte-bpe-tokenizer.git" }
