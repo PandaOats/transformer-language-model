@@ -1,7 +1,9 @@
 import torch
 import torch.nn.functional as F
 
-from transformer_language_model.nn import Embedding, Linear, RMSNorm, SwiGLU, softmax
+from transformer_language_model.nn import (
+    Embedding, Linear, RMSNorm, SwiGLU, softmax, scaled_dot_product_attention,
+)
 
 
 def test_linear():
@@ -45,3 +47,11 @@ def test_softmax():
         torch.testing.assert_close(softmax(x, dim), torch.softmax(x, dim))
     # big values must not overflow to nan
     torch.testing.assert_close(softmax(x + 1000, -1), torch.softmax(x, -1))
+
+
+def test_attention():
+    Q, K, V = (torch.randn(2, 4, 8) for _ in range(3))
+    mask = torch.tril(torch.ones(4, 4, dtype=torch.bool))  # causal: no peeking ahead
+    for m in (None, mask):
+        expected = F.scaled_dot_product_attention(Q, K, V, attn_mask=m)
+        torch.testing.assert_close(scaled_dot_product_attention(Q, K, V, m), expected)
