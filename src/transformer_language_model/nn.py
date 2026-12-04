@@ -1,5 +1,5 @@
-import byte_bpe_tokenizer
 import torch
+import math
 
 class Linear(torch.nn.Module):
     def __init__(self, in_features, out_features, device=None, dtype=None):
@@ -47,3 +47,36 @@ class RMSNorm(torch.nn.Module):
         result = x * self.weight / result
 
         return result.to(in_dtype)
+
+def rounding_to_n(x, n) -> int:
+    negative = False
+    if x < 0:
+        negative = True
+        x *= -1
+
+    decimal, integer = math.modf(x / n)
+    if decimal >= 0.5:
+        integer += 1
+
+    result = int(integer * n) # Should be an int even without casting?
+    return -result if negative else result
+
+def SiLU(x: torch.Tensor) -> torch.Tensor:
+    return x * torch.sigmoid(x)
+
+class SwiGLU(torch.nn.Module):
+    def __init__(self, d_model: int, d_ff: int, device=None, dtype=None):
+        super().__init__()
+        #self.d_ff = rounding_to_n(8 * d_model / 3, 64)
+        self.d_ff = d_ff
+
+        self.w1 = Linear(d_model, self.d_ff, device=device, dtype=dtype)
+        self.w3 = Linear(d_model, self.d_ff, device=device, dtype=dtype)
+
+        self.w2 = Linear(self.d_ff, d_model, device=device, dtype=dtype)
+
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.w2(
+            SiLU(self.w1(x)) * self.w3(x)
+            )

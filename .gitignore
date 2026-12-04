@@ -7,3 +7,4 @@ data/
 checkpoints/
 *.npy
 *.pt
+test_playground.py

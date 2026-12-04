@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from transformer_language_model.nn import Embedding, Linear, RMSNorm
+from transformer_language_model.nn import Embedding, Linear, RMSNorm, SwiGLU
 
 
 def test_linear():
@@ -29,3 +29,11 @@ def test_rmsnorm():
 def test_rmsnorm_keeps_dtype():
     x = torch.randn(2, 5, 8, dtype=torch.float16)
     assert RMSNorm(8)(x).dtype == torch.float16
+
+
+def test_swiglu():
+    ff = SwiGLU(8, 16)
+    x = torch.randn(2, 5, 8)
+    expected = F.linear(F.silu(F.linear(x, ff.w1.weight)) * F.linear(x, ff.w3.weight), ff.w2.weight)
+    assert ff(x).shape == (2, 5, 8)
+    torch.testing.assert_close(ff(x), expected)
