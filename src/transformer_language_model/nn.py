@@ -82,10 +82,28 @@ class SwiGLU(torch.nn.Module):
             )
 class RoPE(torch.nn.Module):
     def __init__(self, theta: float, d_k: int, max_seq_len: int, device=None):
-        pass
+        super().__init__()
+        assert d_k % 2 == 0, "RoPE needs an even d_k"
+
+        k = torch.arange(d_k // 2, device=device)
+        speeds = 1 / theta ** (2 * k / d_k)
+        positions = torch.arange(max_seq_len, device=device)
+        angles = positions[:, None] * speeds
+
+        self.register_buffer("cos", angles.cos(), persistent=False)
+        self.register_buffer("sin", angles.sin(), persistent=False)
 
     def forward(self, x: torch.Tensor, token_positions: torch.Tensor) -> torch.Tensor:
-        return torch.empty()
+        cos = self.cos[token_positions]
+        sin = self.sin[token_positions]
+
+        x1 = x[..., 0::2]
+        x2 = x[..., 1::2]
+
+        new1 = x1 * cos - x2 * sin
+        new2 = x1 * sin + x2 * cos
+
+        return torch.stack([new1, new2], dim=-1).flatten(-2)
 
 def softmax(x: torch.Tensor, dim: int) -> torch.Tensor:
     exps = torch.exp( torch.sub(x, x.max(dim=dim, keepdim=True).values) ) 

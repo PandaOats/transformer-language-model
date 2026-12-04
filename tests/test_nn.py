@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 
 from transformer_language_model.nn import (
-    Embedding, Linear, RMSNorm, SwiGLU, softmax, scaled_dot_product_attention,
+    Embedding, Linear, RMSNorm, RoPE, SwiGLU, softmax, scaled_dot_product_attention,
 )
 
 
@@ -55,3 +55,21 @@ def test_attention():
     for m in (None, mask):
         expected = F.scaled_dot_product_attention(Q, K, V, attn_mask=m)
         torch.testing.assert_close(scaled_dot_product_attention(Q, K, V, m), expected)
+
+
+def test_rope():
+    rope = RoPE(theta=10000, d_k=8, max_seq_len=16)
+    x = torch.randn(2, 5, 8)
+    pos = torch.arange(5)
+
+    # reference: treat each pair as a complex number and multiply by e^(i * angle)
+    angles = pos[:, None] / 10000 ** (torch.arange(4) * 2 / 8)
+    pairs = torch.view_as_complex(x.reshape(2, 5, 4, 2))
+    expected = torch.view_as_real(pairs * torch.polar(torch.ones_like(angles), angles)).flatten(-2)
+    torch.testing.assert_close(rope(x, pos), expected)
+
+    # q·k only depends on how far apart the positions are
+    q, k = torch.randn(8), torch.randn(8)
+    def score(i, j):
+        return rope(q, torch.tensor(i)) @ rope(k, torch.tensor(j))
+    torch.testing.assert_close(score(3, 1), score(10, 8))
