@@ -81,6 +81,9 @@ class SwiGLU(torch.nn.Module):
             SiLU(self.w1(x)) * self.w3(x)
             )
 class RoPE(torch.nn.Module):
+    cos: torch.Tensor
+    sin: torch.Tensor
+    
     def __init__(self, theta: float, d_k: int, max_seq_len: int, device=None):
         super().__init__()
         assert d_k % 2 == 0, "RoPE needs an even d_k"
