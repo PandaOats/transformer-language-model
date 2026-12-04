@@ -123,3 +123,46 @@ def scaled_dot_product_attention(Q, K, V, mask=None) -> torch.Tensor:
         attention_pre_softmax = attention_pre_softmax.masked_fill(~mask, -float("INF"))
 
     return softmax(attention_pre_softmax, dim=-1) @ V
+
+class MultiHeadSelfAttention(torch.nn.Module):
+    def __init__(self, d_model: int, num_heads: int, max_seq_len: int | None = None,
+                 theta: float | None = None, device=None, dtype=None):
+        super().__init__()
+        assert d_model % num_heads == 0, "d_model must split evenly into heads"
+        
+        self.num_heads = num_heads
+        self.d_k = d_model // num_heads
+
+        self.q_proj = Linear(d_model, d_model, device=device, dtype=dtype)
+        self.k_proj = Linear(d_model, d_model, device=device, dtype=dtype)
+        self.v_proj = Linear(d_model, d_model, device=device, dtype=dtype)
+        self.output_proj = Linear(d_model, d_model, device=device, dtype=dtype)
+
+        self.rope = None
+        if theta is not None:
+            assert max_seq_len is not None, "RoPE needs max_seq_len"
+            self.rope = RoPE(theta, self.d_k, max_seq_len, device=device)
+
+    def split_heads(self, t: torch.Tensor) -> torch.Tensor:
+        return t.view(*t.shape[:-1], self.num_heads, self.d_k).transpose(-3, -2)
+
+    def forward(self, x: torch.Tensor, token_positions: torch.Tensor | None = None) -> torch.Tensor:
+        seq_len = x.shape[-2]
+
+        Q = self.split_heads(self.q_proj(x))
+        K = self.split_heads(self.k_proj(x))
+        V = self.split_heads(self.v_proj(x))
+
+        if self.rope is not None:
+            if token_positions is None:
+                token_positions = torch.arange(seq_len, device=x.device)
+
+            positions = token_positions[..., None, :]
+            Q = self.rope(Q, positions)
+            K = self.rope(K, positions)
+
+        mask = torch.tril(torch.ones(seq_len, seq_len, dtype=torch.bool, device=x.device))
+        out = scaled_dot_product_attention(Q, K, V, mask)
+
+        out = out.transpose(-3, -2).reshape(x.shape)
+        return self.output_proj(out)

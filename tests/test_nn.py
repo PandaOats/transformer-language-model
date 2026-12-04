@@ -2,7 +2,8 @@ import torch
 import torch.nn.functional as F
 
 from transformer_language_model.nn import (
-    Embedding, Linear, RMSNorm, RoPE, SwiGLU, softmax, scaled_dot_product_attention,
+    Embedding, Linear, MultiHeadSelfAttention, RMSNorm, RoPE, SwiGLU, softmax,
+    scaled_dot_product_attention,
 )
 
 
@@ -46,7 +47,9 @@ def test_softmax():
     for dim in (0, 1, -1):
         torch.testing.assert_close(softmax(x, dim), torch.softmax(x, dim))
     # big values must not overflow to nan
-    torch.testing.assert_close(softmax(x + 1000, -1), torch.softmax(x, -1))
+    big = x + 1000
+    assert not softmax(big, -1).isnan().any()
+    torch.testing.assert_close(softmax(big, -1), torch.softmax(big, -1))
 
 
 def test_attention():
@@ -73,3 +76,30 @@ def test_rope():
     def score(i, j):
         return rope(q, torch.tensor(i)) @ rope(k, torch.tensor(j))
     torch.testing.assert_close(score(3, 1), score(10, 8))
+
+
+def _reference_mha(mha, x, rope=None):
+    # same weights, but torch's built-in causal attention does the work
+    def split(t):
+        return t.view(2, 6, 4, 4).transpose(1, 2)
+    q, k, v = (split(F.linear(x, p.weight)) for p in (mha.q_proj, mha.k_proj, mha.v_proj))
+    if rope is not None:
+        pos = torch.arange(6)
+        q, k = rope(q, pos), rope(k, pos)
+    out = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+    return F.linear(out.transpose(1, 2).reshape(2, 6, 16), mha.output_proj.weight)
+
+
+def test_mha_no_rope():
+    mha = MultiHeadSelfAttention(d_model=16, num_heads=4)
+    x = torch.randn(2, 6, 16)
+    torch.testing.assert_close(mha(x), _reference_mha(mha, x))
+
+
+def test_mha_with_rope():
+    mha = MultiHeadSelfAttention(d_model=16, num_heads=4, max_seq_len=32, theta=10000)
+    x = torch.randn(2, 6, 16)
+    torch.testing.assert_close(mha(x), _reference_mha(mha, x, rope=mha.rope))
+    # per-batch positions, shape (batch, seq), give the same answer
+    pos = torch.arange(6).expand(2, 6)
+    torch.testing.assert_close(mha(x, pos), mha(x))
