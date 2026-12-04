@@ -87,10 +87,10 @@ class RoPE(torch.nn.Module):
     def forward(self, x: torch.Tensor, token_positions: torch.Tensor) -> torch.Tensor:
         return torch.empty()
 
-def softmax(T: torch.Tensor, i: int):
-    Temp = torch.exp( torch.sub(T, T.max(dim=i, keepdim=True).values) ) 
+def softmax(x: torch.Tensor, dim: int) -> torch.Tensor:
+    exps = torch.exp( torch.sub(x, x.max(dim=dim, keepdim=True).values) ) 
 
-    total = torch.sum(Temp, dim=i, keepdim=True)
+    total = torch.sum(exps, dim=dim, keepdim=True)
 
-    return torch.div(Temp, total)
+    return torch.div(exps, total)
     
