@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from transformer_language_model.nn import Embedding, Linear, RMSNorm, SwiGLU
+from transformer_language_model.nn import Embedding, Linear, RMSNorm, SwiGLU, softmax
 
 
 def test_linear():
@@ -37,3 +37,11 @@ def test_swiglu():
     expected = F.linear(F.silu(F.linear(x, ff.w1.weight)) * F.linear(x, ff.w3.weight), ff.w2.weight)
     assert ff(x).shape == (2, 5, 8)
     torch.testing.assert_close(ff(x), expected)
+
+
+def test_softmax():
+    x = torch.randn(2, 5, 7)
+    for dim in (0, 1, -1):
+        torch.testing.assert_close(softmax(x, dim), torch.softmax(x, dim))
+    # big values must not overflow to nan
+    torch.testing.assert_close(softmax(x + 1000, -1), torch.softmax(x, -1))

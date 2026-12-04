@@ -80,3 +80,17 @@ class SwiGLU(torch.nn.Module):
         return self.w2(
             SiLU(self.w1(x)) * self.w3(x)
             )
+class RoPE(torch.nn.Module):
+    def __init__(self, theta: float, d_k: int, max_seq_len: int, device=None):
+        pass
+
+    def forward(self, x: torch.Tensor, token_positions: torch.Tensor) -> torch.Tensor:
+        return torch.empty()
+
+def softmax(T: torch.Tensor, i: int):
+    Temp = torch.exp( torch.sub(T, T.max(dim=i, keepdim=True).values) ) 
+
+    total = torch.sum(Temp, dim=i, keepdim=True)
+
+    return torch.div(Temp, total)
+    
