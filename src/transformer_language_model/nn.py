@@ -99,8 +99,6 @@ def scaled_dot_product_attention(Q, K, V, mask=None) -> torch.Tensor:
     # K transpose should only flip last 2 dimenions
     attention_pre_softmax = (Q @ K.transpose(-2, -1)) / (d_k ** 0.5)
     if mask is not None:
-        for row, row_val in enumerate(mask):
-            for col, col_val in enumerate(row_val):
-                if not col_val:
-                    attention_pre_softmax[..., row, col] = -float("INF")
+        attention_pre_softmax = attention_pre_softmax.masked_fill(~mask, -float("INF"))
+
     return softmax(attention_pre_softmax, dim=-1) @ V
