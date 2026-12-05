@@ -129,7 +129,7 @@ class MultiHeadSelfAttention(torch.nn.Module):
                  theta: float | None = None, device=None, dtype=None):
         super().__init__()
         assert d_model % num_heads == 0, "d_model must split evenly into heads"
-        
+
         self.num_heads = num_heads
         self.d_k = d_model // num_heads
 
@@ -166,3 +166,19 @@ class MultiHeadSelfAttention(torch.nn.Module):
 
         out = out.transpose(-3, -2).reshape(x.shape)
         return self.output_proj(out)
+
+class TransformerBlock(torch.nn.Module):
+    def __init__(self, d_model, num_heads, d_ff, max_seq_len, theta, device=None, dtype=None):
+        super().__init__()
+        self.attention_norm = RMSNorm(d_model=d_model, device=device, dtype=dtype)
+        self.ff_norm = RMSNorm(d_model=d_model, device=device, dtype=dtype)
+
+        self.attention = MultiHeadSelfAttention(d_model=d_model, num_heads = num_heads, max_seq_len=max_seq_len, 
+                                                theta=theta, device=device, dtype=dtype)
+        
+        self.feed_forward = SwiGLU(d_model=d_model, d_ff=d_ff, device=device, dtype=dtype)
+
+    def forward(self, x, token_positions=None):
+        attention_output = x + self.attention(self.attention_norm(x), token_positions)
+
+        return attention_output + self.feed_forward(self.ff_norm(attention_output))

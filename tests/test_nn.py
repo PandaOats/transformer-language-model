@@ -2,8 +2,8 @@ import torch
 import torch.nn.functional as F
 
 from transformer_language_model.nn import (
-    Embedding, Linear, MultiHeadSelfAttention, RMSNorm, RoPE, SwiGLU, softmax,
-    scaled_dot_product_attention,
+    Embedding, Linear, MultiHeadSelfAttention, RMSNorm, RoPE, SwiGLU, TransformerBlock,
+    softmax, scaled_dot_product_attention,
 )
 
 
@@ -103,3 +103,18 @@ def test_mha_with_rope():
     # per-batch positions, shape (batch, seq), give the same answer
     pos = torch.arange(6).expand(2, 6)
     torch.testing.assert_close(mha(x, pos), mha(x))
+
+
+def test_transformer_block():
+    block = TransformerBlock(d_model=16, num_heads=4, d_ff=32, max_seq_len=32, theta=10000)
+    with torch.no_grad():  # make the two norms different so mixing them up would fail
+        block.attention_norm.weight.uniform_(0.5, 1.5)
+        block.ff_norm.weight.uniform_(0.5, 1.5)
+    x = torch.randn(2, 6, 16)
+
+    # pre-norm block, written out by hand from its own parts
+    y = x + block.attention(block.attention_norm(x))
+    expected = y + block.feed_forward(block.ff_norm(y))
+
+    assert block(x).shape == x.shape
+    torch.testing.assert_close(block(x), expected)
