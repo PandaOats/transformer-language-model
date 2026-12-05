@@ -3,6 +3,7 @@ import torch.nn.functional as F
 
 from transformer_language_model.nn import (
     Embedding, Linear, MultiHeadSelfAttention, RMSNorm, RoPE, SwiGLU, TransformerBlock,
+    TransformerLM,
     softmax, scaled_dot_product_attention,
 )
 
@@ -118,3 +119,23 @@ def test_transformer_block():
 
     assert block(x).shape == x.shape
     torch.testing.assert_close(block(x), expected)
+
+
+def test_transformer_lm():
+    # TinyStories settings from the handout
+    model = TransformerLM(vocab_size=10000, context_length=256, d_model=512, num_layers=4,
+                          num_heads=16, d_ff=1344, rope_theta=10000)
+    assert sum(p.numel() for p in model.parameters()) == 22_696_448
+
+    ids = torch.randint(0, 10000, (2, 12))
+    assert model(ids).shape == (2, 12, 10000)  # one score per vocab word, per position
+
+
+def test_transformer_lm_is_causal():
+    # changing a later token must not change the predictions for earlier positions
+    model = TransformerLM(vocab_size=50, context_length=16, d_model=16, num_layers=2,
+                          num_heads=4, d_ff=32, rope_theta=10000)
+    ids = torch.randint(0, 50, (1, 8))
+    changed = ids.clone()
+    changed[0, -1] = (ids[0, -1] + 1) % 50
+    torch.testing.assert_close(model(ids)[:, :-1], model(changed)[:, :-1])

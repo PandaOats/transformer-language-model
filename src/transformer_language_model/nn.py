@@ -182,3 +182,25 @@ class TransformerBlock(torch.nn.Module):
         attention_output = x + self.attention(self.attention_norm(x), token_positions)
 
         return attention_output + self.feed_forward(self.ff_norm(attention_output))
+
+class TransformerLM(torch.nn.Module):
+    def __init__(self, vocab_size, context_length, d_model, num_layers,
+                 num_heads, d_ff, rope_theta, device=None, dtype=None):
+        super().__init__()
+
+        self.token_embedding = Embedding(num_embeddings=vocab_size, embedding_dim=d_model, device=device, dtype=dtype)
+
+        self.transformer_blocks = torch.nn.ModuleList([TransformerBlock(d_model=d_model, num_heads=num_heads, d_ff=d_ff, 
+                                                   max_seq_len=context_length, theta=rope_theta, device=device, dtype=dtype) 
+                                                   for _ in range(num_layers)])
+
+        self.final_norm = RMSNorm(d_model=d_model, device=device, dtype=dtype)
+        self.lm_head = Linear(d_model, vocab_size, device=device, dtype=dtype)
+
+
+    def forward(self, token_ids):
+        x = self.token_embedding(token_ids)
+        for block in self.transformer_blocks:
+            x = block(x)
+        x = self.final_norm(x)
+        return self.lm_head(x)
