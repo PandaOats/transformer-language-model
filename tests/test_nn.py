@@ -3,7 +3,7 @@ import torch.nn.functional as F
 
 from transformer_language_model.nn import (
     Embedding, Linear, MultiHeadSelfAttention, RMSNorm, RoPE, SwiGLU, TransformerBlock,
-    TransformerLM,
+    TransformerLM, cross_entropy,
     softmax, scaled_dot_product_attention,
 )
 
@@ -139,3 +139,16 @@ def test_transformer_lm_is_causal():
     changed = ids.clone()
     changed[0, -1] = (ids[0, -1] + 1) % 50
     torch.testing.assert_close(model(ids)[:, :-1], model(changed)[:, :-1])
+
+
+def test_cross_entropy():
+    logits = torch.randn(2, 5, 10)            # (batch, seq, vocab)
+    targets = torch.randint(0, 10, (2, 5))    # correct token id at each position
+    # torch wants (N, vocab) and (N,), so flatten batch and seq together
+    expected = F.cross_entropy(logits.view(-1, 10), targets.view(-1))
+    torch.testing.assert_close(cross_entropy(logits, targets), expected)
+
+    # huge scores must not overflow to inf/nan
+    big = logits * 1000
+    expected = F.cross_entropy(big.view(-1, 10), targets.view(-1))
+    torch.testing.assert_close(cross_entropy(big, targets), expected)

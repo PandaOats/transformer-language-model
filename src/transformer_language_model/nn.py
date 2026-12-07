@@ -204,3 +204,11 @@ class TransformerLM(torch.nn.Module):
             x = block(x)
         x = self.final_norm(x)
         return self.lm_head(x)
+
+def cross_entropy(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+    shifted = logits - logits.max(dim=-1, keepdim=True).values
+
+    log_sum_exp = shifted.exp().sum(dim=-1).log()
+    target_logit = shifted.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
+
+    return (log_sum_exp - target_logit).mean()
